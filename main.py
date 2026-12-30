@@ -1,22 +1,24 @@
+"""Send one Telegram announcement, then exit. Configure credentials with environment variables."""
 import os
+import sys
 import time
+
 import requests
 
-TOKEN = "9120951385:AAE8wNuRrS1Eur69k7z_22uYHvYjPErCZ44"
-URL = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
 
-MESSAGE = """📢 Announcement:
-Your CSE Portfolio Watcher is now live! 🚀"""
-
-# Replace with IDs from your database (e.g. MariaDB table of users who /start-ed the bot)
-CHAT_IDS = [
-    "367162598",
-    "6229727363"
-]
-# "123456789",6229727367
+MESSAGE = os.getenv(
+    "TELEGRAM_MESSAGE",
+    "Announcement: Your CSE Portfolio Watcher is now live!",
+)
 
 
-def send_announcement(chat_ids, text, parse_mode=None):
+def send_announcement(chat_ids, text, token, parse_mode=None):
+    if not token:
+        raise ValueError("TELEGRAM_BOT_TOKEN is required")
+    if not chat_ids:
+        raise ValueError("Set TELEGRAM_CHAT_IDS to a comma-separated list")
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
     results = {"sent": 0, "blocked": 0, "failed": 0}
 
     for chat_id in chat_ids:
@@ -24,34 +26,42 @@ def send_announcement(chat_ids, text, parse_mode=None):
         if parse_mode:
             payload["parse_mode"] = parse_mode
 
-        while True:
-            resp = requests.post(URL, json=payload, timeout=15)
-            data = resp.json()
+        for attempt in range(5):
+            try:
+                response = requests.post(url, json=payload, timeout=(5, 20))
+                data = response.json()
+            except (requests.RequestException, ValueError) as exc:
+                results["failed"] += 1
+                # Requests exception messages can contain the full bot API URL.
+                print(f"Request failed for chat {chat_id}: {type(exc).__name__}", file=sys.stderr)
+                break
 
-            if resp.status_code == 200 and data.get("ok"):
+            if response.ok and data.get("ok"):
                 results["sent"] += 1
                 break
 
-            error_code = data.get("error_code")
-            if error_code == 429:
+            error_code = data.get("error_code", response.status_code)
+            if error_code == 429 and attempt < 4:
                 retry_after = data.get("parameters", {}).get("retry_after", 5)
-                time.sleep(retry_after + 0.5)
+                time.sleep(min(float(retry_after), 300) + 0.5)
                 continue
-            elif error_code == 403:
-                # User blocked the bot or deactivated their account
+            if error_code == 403:
                 results["blocked"] += 1
-                print(f"Blocked/unreachable: {chat_id}")
-                break
+                print(f"Blocked or unreachable chat: {chat_id}", file=sys.stderr)
             else:
                 results["failed"] += 1
-                print(f"Failed for {chat_id}: {data}")
-                break
+                print(f"Telegram request failed for chat {chat_id}: HTTP {response.status_code}, error {error_code}", file=sys.stderr)
+            break
 
-        # Stay safely under Telegram's broadcast rate limits
         time.sleep(0.05)
 
     return results
 
+
 if __name__ == "__main__":
-    summary = send_announcement(CHAT_IDS, MESSAGE)
-    # print("Done:", summary)
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_ids = [value.strip() for value in os.getenv("TELEGRAM_CHAT_IDS", "").split(",") if value.strip()]
+    summary = send_announcement(chat_ids, MESSAGE, token)
+    print("Done:", summary)
+    if summary["failed"]:
+        raise SystemExit(1)

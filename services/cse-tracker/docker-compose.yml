@@ -28,6 +28,16 @@ services:
       - traefik.http.routers.ekafy-cse-web.priority=100
       - traefik.http.services.ekafy-cse-web.loadbalancer.server.port=8000
 
+  # One-shot tool; only run explicitly with `docker compose --profile announcer run --rm ekafy-cse-announcer`.
+  ekafy-cse-announcer:
+    profiles: ["announcer"]
+    build:
+      context: ../..
+      dockerfile: services/cse-tracker/Dockerfile.announcer
+    restart: "no"
+    env_file: .env
+    command: ["python", "/app/main.py"]
+
 networks:
   ekafy-net:
     external: true
