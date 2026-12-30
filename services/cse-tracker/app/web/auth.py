@@ -1,7 +1,14 @@
 import secrets
 from datetime import datetime
 
-import bcrypt
+import base64
+import hashlib
+import os
+
+try:
+    import bcrypt
+except (ImportError, OSError):  # Python builds without a compatible bcrypt wheel
+    bcrypt = None
 from fastapi import Depends, HTTPException, Request, status
 
 from . import db
@@ -10,12 +17,21 @@ from . import db
 def hash_password(password: str) -> str:
     if len(password) < 12:
         raise ValueError("Password must be at least 12 characters")
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=12)).decode()
+    if bcrypt is not None:
+        return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=12)).decode()
+    salt = os.urandom(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    return "scrypt$" + base64.urlsafe_b64encode(salt + digest).decode()
 
 
 def verify_password(password: str, stored: str) -> bool:
     try:
-        return bcrypt.checkpw(password.encode(), stored.encode())
+        if stored.startswith("scrypt$"):
+            packed = base64.urlsafe_b64decode(stored.split("$", 1)[1].encode())
+            salt, expected = packed[:16], packed[16:]
+            actual = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+            return secrets.compare_digest(actual, expected)
+        return bcrypt is not None and bcrypt.checkpw(password.encode(), stored.encode())
     except (ValueError, TypeError):
         return False
 
