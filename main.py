@@ -6,7 +6,7 @@ TOKEN = "9120951385:AAE8wNuRrS1Eur69k7z_22uYHvYjPErCZ44"
 URL = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
 
 MESSAGE = """📢 Announcement:
-ටැඩේ හරි නේ """
+Your CSE Portfolio Watcher is now live! 🚀"""
 
 # Replace with IDs from your database (e.g. MariaDB table of users who /start-ed the bot)
 CHAT_IDS = [
@@ -54,4 +54,4 @@ def send_announcement(chat_ids, text, parse_mode=None):
 
 if __name__ == "__main__":
     summary = send_announcement(CHAT_IDS, MESSAGE)
-    print("Done:", summary)
+    # print("Done:", summary)

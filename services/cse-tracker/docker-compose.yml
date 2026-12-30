@@ -21,7 +21,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=ekafy-net
-      - traefik.http.routers.ekafy-cse-web.rule=Host(`${WEB_HOST:-cse.ekafy.com}`)
+      - traefik.http.routers.ekafy-cse-web.rule=Host(`${WEB_HOST:-mycse.ekafy.com}`)
       - traefik.http.routers.ekafy-cse-web.entrypoints=websecure
       - traefik.http.routers.ekafy-cse-web.tls=true
       - traefik.http.routers.ekafy-cse-web.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
