@@ -24,14 +24,7 @@ Align these names in `app/web/routes_user.py` and `routes_admin.py` if the worke
 
 The website is `ekafy-cse-web`, which runs Uvicorn on port 8000. Route `mycse.ekafy.com` to this container in Traefik/ServerPanel, and remove the old route to the notifier container so the hostname has one web backend.
 
-The runtime account in `.env` must be allowed to use `cse_bot`. Do not use a tenant-only account such as `ekafy_admin` unless it has an explicit grant for `cse_bot`. A MariaDB administrator can provision a dedicated account (replace the password before running):
-
-```sql
-CREATE USER IF NOT EXISTS 'cse_web'@'%' IDENTIFIED BY 'REPLACE_WITH_A_LONG_RANDOM_PASSWORD';
-GRANT SELECT, INSERT, UPDATE, DELETE ON cse_bot.* TO 'cse_web'@'%';
-```
-
-Set `DB_USER=cse_web` and the same chosen password in `.env`, then recreate the web and bot containers. These grants are limited to `cse_bot`; they do not grant access to `ekafy_master` or any `db_tenant_*` database. Apply the SQL migration separately with a MariaDB account that has the required DDL privileges.
+The runtime account is the existing logical account `ekafy_admin`. Migration `002_web_auth.sql` grants it SELECT, INSERT, UPDATE, and DELETE on `cse_bot` only. Run the migration as a MariaDB administrator with the required DDL and GRANT privileges; `ekafy_admin` cannot grant itself access. The grant does not reset its existing password and does not give access to `ekafy_master` or any `db_tenant_*` database.
 
 The `ekafy-cse-bot` service runs the long-polling `/start` registration handler. It stores each private Telegram user's ID in `cse_bot.users` with `active=1` and `tier='free'`; repeat `/start` updates do not create duplicate rows or reactivate an admin-disabled account. The migration adds a unique index on `users.telegram_id`, which the upsert requires. Ensure existing rows have no duplicate Telegram IDs before applying it. Only one process can poll updates for this token; do not start this profile if another service already polls the same bot or owns its webhook.
 

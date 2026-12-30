@@ -43,3 +43,7 @@ CREATE TABLE IF NOT EXISTS admin_actions (
   INDEX idx_admin_actions_created_at (created_at),
   INDEX idx_admin_actions_admin (admin_telegram_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Grant runtime DML access only on this shared application database.
+-- Apply this migration as a MariaDB administrator with GRANT OPTION.
+GRANT SELECT, INSERT, UPDATE, DELETE ON cse_bot.* TO 'ekafy_admin'@'%';
