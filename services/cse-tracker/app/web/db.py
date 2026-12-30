@@ -16,7 +16,7 @@ def pool():
     if _pool is None:
         _pool = MySQLConnectionPool(pool_name="cse_web", pool_size=5,
             host=os.getenv("DB_HOST", "ekafy-mariadb"), port=int(os.getenv("DB_PORT", "3306")),
-            database=os.getenv("DB_NAME", "cse_bot"), user=os.getenv("DB_USER", "cse_bot"),
+            database="cse_bot", user=os.getenv("DB_USER", "cse_bot"),
             password=os.environ["DB_PASSWORD"], autocommit=False)
     return _pool
 

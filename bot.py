@@ -30,7 +30,7 @@ def save_registered_user(telegram_id):
     connection = mysql.connector.connect(
         host=os.getenv("DB_HOST", "ekafy-mariadb"),
         port=int(os.getenv("DB_PORT", "3306")),
-        database=os.getenv("DB_NAME", "cse_bot"),
+        database="cse_bot",
         user=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
         connection_timeout=5,

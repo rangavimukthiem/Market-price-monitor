@@ -37,6 +37,10 @@ services:
     restart: "no"
     env_file: .env
     command: ["python", "/app/main.py"]
+    environment:
+      DB_HOST: ekafy-mariadb
+      DB_PORT: "3306"
+      DB_NAME: cse_bot
 
   # Long-running /start registration poller. Kept separate from the web and one-shot announcer.
   ekafy-cse-bot:
@@ -47,6 +51,10 @@ services:
     restart: unless-stopped
     init: true
     env_file: .env
+    environment:
+      DB_HOST: ekafy-mariadb
+      DB_PORT: "3306"
+      DB_NAME: cse_bot
     networks:
       - ekafy-net
 
