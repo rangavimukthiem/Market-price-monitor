@@ -4,6 +4,7 @@ import sys
 import time
 
 import requests
+import mysql.connector
 
 
 MESSAGE = os.getenv(
@@ -12,11 +13,37 @@ MESSAGE = os.getenv(
 )
 
 
+def registered_chat_ids():
+    """Optional explicit override; otherwise announce to active registered users."""
+    override = [value.strip() for value in os.getenv("TELEGRAM_CHAT_IDS", "").split(",") if value.strip()]
+    if override:
+        return override
+
+    connection = mysql.connector.connect(
+        host=os.getenv("DB_HOST", "ekafy-mariadb"),
+        port=int(os.getenv("DB_PORT", "3306")),
+        database=os.getenv("DB_NAME", "cse_bot"),
+        user=os.environ["DB_USER"],
+        password=os.environ["DB_PASSWORD"],
+        connection_timeout=5,
+    )
+    cursor = connection.cursor()
+    try:
+        cursor.execute("SELECT telegram_id FROM users WHERE active=1 ORDER BY telegram_id")
+        chat_ids = [str(row[0]) for row in cursor.fetchall()]
+    finally:
+        cursor.close()
+        connection.close()
+    if not chat_ids:
+        raise ValueError("No active registered Telegram users found in cse_bot.users")
+    return chat_ids
+
+
 def send_announcement(chat_ids, text, token, parse_mode=None):
     if not token:
         raise ValueError("TELEGRAM_BOT_TOKEN is required")
     if not chat_ids:
-        raise ValueError("Set TELEGRAM_CHAT_IDS to a comma-separated list")
+        raise ValueError("No Telegram recipients were found")
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     results = {"sent": 0, "blocked": 0, "failed": 0}
@@ -60,7 +87,7 @@ def send_announcement(chat_ids, text, token, parse_mode=None):
 
 if __name__ == "__main__":
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_ids = [value.strip() for value in os.getenv("TELEGRAM_CHAT_IDS", "").split(",") if value.strip()]
+    chat_ids = registered_chat_ids()
     summary = send_announcement(chat_ids, MESSAGE, token)
     print("Done:", summary)
     if summary["failed"]:

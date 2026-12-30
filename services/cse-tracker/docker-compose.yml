@@ -38,6 +38,18 @@ services:
     env_file: .env
     command: ["python", "/app/main.py"]
 
+  # Long-running /start registration poller. Kept separate from the web and one-shot announcer.
+  ekafy-cse-bot:
+    profiles: ["bot"]
+    build:
+      context: ../..
+      dockerfile: services/cse-tracker/Dockerfile.bot
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    networks:
+      - ekafy-net
+
 networks:
   ekafy-net:
     external: true
