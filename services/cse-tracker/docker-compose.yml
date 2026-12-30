@@ -1,0 +1,34 @@
+services:
+  ekafy-cse-web:
+    build: .
+    container_name: ekafy-cse-web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: ekafy-mariadb
+      DB_PORT: "3306"
+      DB_NAME: cse_bot
+      REDIS_URL: redis://ekafy-redis:6379/2
+      COOKIE_SECURE: "true"
+    networks:
+      - ekafy-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=ekafy-net
+      - traefik.http.routers.ekafy-cse-web.rule=Host(`${WEB_HOST:-cse.ekafy.com}`)
+      - traefik.http.routers.ekafy-cse-web.entrypoints=websecure
+      - traefik.http.routers.ekafy-cse-web.tls=true
+      - traefik.http.routers.ekafy-cse-web.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.routers.ekafy-cse-web.priority=100
+      - traefik.http.services.ekafy-cse-web.loadbalancer.server.port=8000
+
+networks:
+  ekafy-net:
+    external: true
+    name: ekafy-net
